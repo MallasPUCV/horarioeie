@@ -63,8 +63,11 @@
                         <input type="checkbox" id="toggle-optativos">
                         <span id="toggle-optativos-label">Mostrar Optativos del Excel</span>
                     </label>
+                    <label class="toggle-chip toggle-ayudante">
+                        <input type="checkbox" id="toggle-ayudantias">
+                        <span id="toggle-ayudantias-label">Soy ayudante (bloque verde)</span>
+                    </label>
                 </div>
-            </div>
 
             <!-- DESPLEGABLE DE OPTATIVOS -->
             <div id="optativos-panel" class="optativos-panel hidden">
@@ -73,6 +76,16 @@
                     <span id="optativos-hint" class="small-note"></span>
                 </div>
                 <div id="optativos-list" class="courses-grid"></div>
+            </div>
+
+            <!-- DESPLEGABLE DE AYUDANTÍAS DICTADAS -->
+            <div id="ayudantias-panel" class="ayudantias-panel hidden">
+                <div class="panel-title">
+                    <h3>Ayudantías que dictas (bloque verde obligatorio)</h3>
+                    <span class="small-note">Se muestran primero los ramos que ya aprobaste. Puedes marcar más de un paralelo.</span>
+                </div>
+                <input type="search" id="ayudantias-search" class="search-input" placeholder="Buscar por sigla o nombre (ej. EIE374, Circuitos, Programación)...">
+                <div id="ayudantias-list" class="courses-grid"></div>
             </div>
 
             <!-- LISTA DE RAMOS DESBLOQUEADOS (INCLUYE INGLÉS Y TARJETA OPTATIVO) -->
