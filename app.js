@@ -746,15 +746,36 @@
             }
         };
 
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.fillStyle = "#1A1A1A";
-        ctx.font = 'bold 16px "DejaVu Sans", Arial, sans-serif';
-        ctx.fillText(`HORARIO ${PERIODO_LABEL} — ${malla.nombre.toUpperCase()}`, W / 2, 11);
+       const selectedOpts = getSelectedOptions();
+     const selectedAys = typeof getSelectedAyudantias === "function" ? getSelectedAyudantias() : [];
 
-        ctx.fillStyle = "#555555";
-        ctx.font = '10px "DejaVu Sans", Arial, sans-serif';
-        ctx.fillText("-A = Ayudantía o Lab  |  Verde = Ayudante  |  Naranjo = cruce ayudantía  |  Rojo = choque obligatorio", W / 2, 32);
+     const creditsMap = new Map();
+     for (const sem of Object.values(malla.semesters)) {
+         sem.forEach(c => creditsMap.set(c.code, Number(c.credits) || 4));
+     }
+     let totalCredits = 0;
+     selectedOpts.forEach(o => {
+         totalCredits += creditsMap.get(o.code) ?? 4;
+     });
+
+     const nRamos = selectedOpts.length;
+     const ramosTxt = `${nRamos} ${nRamos === 1 ? "ramo" : "ramos"} (${totalCredits} ${totalCredits === 1 ? "crédito" : "créditos"})`;
+
+     let ayTxt = "";
+     if (selectedAys.length > 0) {
+         const ayCodes = [...new Set(selectedAys.map(a => formatCode(a.code)))].join(", ");
+         ayTxt = ` + ${selectedAys.length} ${selectedAys.length === 1 ? "ayudantía" : "ayudantías"} (${ayCodes})`;
+     }
+
+     ctx.textAlign = "center";
+     ctx.textBaseline = "top";
+     ctx.fillStyle = "#1A1A1A";
+     ctx.font = 'bold 16px "DejaVu Sans", Arial, sans-serif';
+     ctx.fillText(`Horario ${PERIODO_LABEL} — ${malla.nombre} (PUCV)`, W / 2, 11);
+
+     ctx.fillStyle = "#555555";
+     ctx.font = '10px "DejaVu Sans", Arial, sans-serif';
+     ctx.fillText(`${ramosTxt}${ayTxt}  ·  Borde rojo = choque ALTO  ·  Borde naranjo = choque con ayudantía`, W / 2, 32);
 
         drawBox(x0, y0, colw0, hdrh, "#F0F3F6", "#3A3A3A", 1.1);
         ctx.textBaseline = "middle";
