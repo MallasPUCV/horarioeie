@@ -314,7 +314,9 @@
                     for (const r of rowsToUse) {
                         const compN = normText(r.comp);
                         const isAy = compN.startsWith("AY");
-                        const isLab = compN.includes("LAB") && !isAy;
+                        const isOptLabAsCatedra = data.categoria === "OPTATIVO" && compN.includes("LAB") && !isAy;
+                        const isLab = compN.includes("LAB") && !isAy && !isOptLabAsCatedra;
+                        const displayComp = isOptLabAsCatedra ? "Cátedra" : r.comp;
                         const hard = !isAy;
 
                         if (groupKey && isAy && compN.includes("LAB")) continue;
@@ -322,8 +324,8 @@
 
                         let cellLabel = baseCodeLabel;
                         if (groupKey && isLab) {
-                            cellLabel = `${baseCodeLabel}-${groupKey}-A`;
-                        } else if (isAy || isLab) {
+                            cellLabel = `${baseCodeLabel}-${groupKey}`;
+                        } else if (isAy) {
                             cellLabel = `${baseCodeLabel}-A`;
                         }
 
@@ -337,7 +339,7 @@
                                     hard,
                                     isLab,
                                     isAy,
-                                    comp: r.comp,
+                                    comp: displayComp,
                                     label: cellLabel
                                 });
                             } else if (hard && !existing.hard) {
@@ -347,7 +349,7 @@
                                     hard: true,
                                     isLab: isLab || existing.isLab,
                                     isAy: false,
-                                    comp: r.comp,
+                                    comp: displayComp,
                                     label: cellLabel
                                 });
                             }
