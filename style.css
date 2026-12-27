@@ -458,3 +458,80 @@ body {
         grid-template-columns: 1fr;
     }
 }
+/* ===== MODO AYUDANTE (BLOQUE VERDE #5FB89A) ===== */
+.quick-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.toggle-chip.toggle-ayudante {
+    background: linear-gradient(135deg, #2d6a57, #1c4739);
+    border-color: #5fb89a;
+}
+
+.toggle-chip.toggle-ayudante input {
+    accent-color: #5fb89a;
+}
+
+.ayudantias-panel {
+    background-color: #11221c;
+    border: 1px solid #5fb89a;
+    border-radius: 9px;
+    padding: 14px;
+    margin-bottom: 18px;
+}
+
+.ayudantias-panel .panel-title h3 {
+    color: #8ce3c5;
+}
+
+.search-input {
+    width: 100%;
+    background-color: #161616;
+    color: #ffffff;
+    border: 1px solid #3c6e5e;
+    border-radius: 7px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+    outline: none;
+}
+
+.search-input:focus {
+    border-color: #5fb89a;
+}
+
+.course-card.ayudante {
+    border-left-color: #5fb89a;
+}
+
+.course-card.ayudante.has-selected {
+    background-color: #162922;
+    border-color: #5fb89a;
+}
+
+.option-row.checked-ayudante {
+    background-color: #193a2f;
+    border-color: #5fb89a;
+}
+
+.option-row.checked-ayudante input[type="checkbox"] {
+    accent-color: #5fb89a;
+}
+
+.badge-approved {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: bold;
+    background-color: #1b4d37;
+    color: #8ce3c5;
+}
+
+.empty-filter {
+    color: #aaaaaa;
+    font-size: 13px;
+    padding: 8px 2px;
+}
