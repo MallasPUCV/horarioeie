@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crea tu Horario EIE</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <header class="top-header">
+        <h1>Crea tu Horario EIE</h1>
+        <p class="subtitle">Lee automáticamente tus ramos aprobados desde tu malla y arma el horario sin choques obligatorios.</p>
+    </header>
+
+    <main class="container">
+        <!-- BARRA DE CARRERA Y ACCIONES -->
+        <section class="control-bar">
+            <div class="career-group">
+                <label for="career-select">Carrera:</label>
+                <select id="career-select">
+                    <option value="">-- Selecciona tu carrera --</option>
+                    <option value="ela">Ingeniería Civil Electrónica (ela)</option>
+                    <option value="eli">Ingeniería Civil Eléctrica (eli)</option>
+                    <option value="teleco">Ingeniería Civil en Telecomunicaciones (teleco)</option>
+                </select>
+                <a id="back-malla-link" class="btn btn-secondary hidden" href="#">← Volver a mi malla</a>
+            </div>
+
+            <div class="action-group">
+                <button id="btn-auto" class="btn btn-blue" type="button" disabled>Recalcular horario óptimo</button>
+                <button id="btn-clear" class="btn btn-dark" type="button" disabled>Limpiar selección</button>
+                <button id="btn-download-png" class="btn btn-green" type="button" disabled>Descargar horario (PNG)</button>
+            </div>
+        </section>
+
+        <!-- ESTADO DEL AVANCE LEÍDO -->
+        <section id="status-bar" class="status-bar hidden"></section>
+
+        <!-- AVISOS DE CHOQUES (ALTO / AYUDANTÍAS) -->
+        <section id="alerts-container" class="alerts-container hidden"></section>
+
+        <!-- PREVISUALIZACIÓN EXACTA DEL PNG -->
+        <section id="preview-section" class="preview-section hidden">
+            <div class="preview-header">
+                <h2>Previsualización del horario</h2>
+                <span id="selection-summary" class="summary-pill"></span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="schedule-canvas"></canvas>
+            </div>
+        </section>
+
+        <!-- CHECKBOXES DE RAMOS DESBLOQUEADOS -->
+        <section id="courses-section" class="courses-section hidden">
+            <div class="section-head">
+                <div>
+                    <h2>Ramos desbloqueados disponibles</h2>
+                    <p class="hint">Los ramos del horario óptimo aparecen marcados automáticamente. Marca o desmarca cualquier paralelo, grupo o inglés para actualizar la imagen al instante.</p>
+                </div>
+                <div class="quick-toggles">
+                    <label class="toggle-chip">
+                        <input type="checkbox" id="toggle-optativos">
+                        <span id="toggle-optativos-label">Mostrar Optativos del Excel</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- DESPLEGABLE DE OPTATIVOS -->
+            <div id="optativos-panel" class="optativos-panel hidden">
+                <div class="panel-title">
+                    <h3>Optativos disponibles en la Planificación Docente</h3>
+                    <span id="optativos-hint" class="small-note"></span>
+                </div>
+                <div id="optativos-list" class="courses-grid"></div>
+            </div>
+
+            <!-- LISTA DE RAMOS DESBLOQUEADOS (INCLUYE INGLÉS Y TARJETA OPTATIVO) -->
+            <div id="unlocked-list" class="courses-grid"></div>
+
+            <!-- RAMOS DESBLOQUEADOS NO DICTADOS EN ESTE EXCEL -->
+            <div id="not-offered-box" class="not-offered-box hidden"></div>
+        </section>
+
+        <!-- MENSAJE INICIAL / ERRORES -->
+        <section id="empty-state" class="empty-state">
+            <p id="empty-message">Cargando Planificación Docente...</p>
+        </section>
+    </main>
+
+    <script src="mallas.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
