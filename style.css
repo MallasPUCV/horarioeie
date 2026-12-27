@@ -1,0 +1,460 @@
+/* ===== MODO OSCURO CONSISTENTE CON MALLAS EIE ===== */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0 16px 50px 16px;
+    background-color: #0e0e0e;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.top-header {
+    text-align: center;
+    padding: 24px 10px 14px 10px;
+}
+
+.top-header h1 {
+    margin: 0 0 8px 0;
+    font-size: 28px;
+    color: #ffffff;
+}
+
+.subtitle {
+    margin: 0;
+    color: #bbbbbb;
+    font-size: 14px;
+}
+
+.container {
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* ===== BARRA DE CONTROLES ===== */
+.control-bar {
+    background-color: #161616;
+    border: 1px solid #282828;
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.career-group,
+.action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.career-group label {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+#career-select {
+    background-color: #222222;
+    color: #ffffff;
+    border: 1px solid #444444;
+    border-radius: 7px;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* ===== BOTONES ===== */
+.btn {
+    border: none;
+    border-radius: 7px;
+    padding: 9px 14px;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease, filter 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn:hover:not(:disabled) {
+    transform: scale(1.03);
+    filter: brightness(1.15);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn-blue {
+    background: linear-gradient(135deg, #2196f3, #1565c0);
+}
+
+.btn-green {
+    background: linear-gradient(135deg, #2ecc71, #1e8449);
+}
+
+.btn-secondary {
+    background: linear-gradient(135deg, #555555, #333333);
+}
+
+.btn-dark {
+    background: linear-gradient(135deg, #3a3a3a, #242424);
+    border: 1px solid #4a4a4a;
+}
+
+/* ===== BARRA DE ESTADO Y ALERTAS ===== */
+.status-bar {
+    background-color: #141a22;
+    border: 1px solid #263952;
+    border-left: 5px solid #2196f3;
+    border-radius: 8px;
+    padding: 11px 15px;
+    font-size: 13.5px;
+    color: #dce9f9;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.alerts-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.alert-hard {
+    background-color: #3a1216;
+    border: 1px solid #d0021b;
+    border-left: 6px solid #ff2b2b;
+    color: #ffd7dc;
+    padding: 10px 14px;
+    border-radius: 7px;
+    font-weight: bold;
+    font-size: 13.5px;
+}
+
+.alert-soft {
+    background-color: #33240d;
+    border: 1px solid #e08a00;
+    border-left: 6px solid #f5a623;
+    color: #ffe6b8;
+    padding: 9px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+/* ===== PREVISUALIZACIÓN CANVAS ===== */
+.preview-section {
+    background-color: #161616;
+    border: 1px solid #282828;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.preview-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.preview-header h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.summary-pill {
+    background-color: #222222;
+    border: 1px solid #383838;
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    color: #cccccc;
+}
+
+.canvas-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+}
+
+#schedule-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 720px;
+}
+
+/* ===== SECCIÓN DE CHECKBOXES ===== */
+.courses-section {
+    background-color: #161616;
+    border: 1px solid #282828;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.section-head h2 {
+    margin: 0 0 4px 0;
+    font-size: 19px;
+}
+
+.hint {
+    margin: 0;
+    font-size: 13px;
+    color: #aaaaaa;
+}
+
+.toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #1f5e5a, #14403d);
+    border: 1px solid #1abc9c;
+    color: #ffffff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.toggle-chip input {
+    width: 16px;
+    height: 16px;
+    accent-color: #1abc9c;
+    cursor: pointer;
+}
+
+/* ===== PANEL OPTATIVOS ===== */
+.optativos-panel {
+    background-color: #122120;
+    border: 1px solid #1abc9c;
+    border-radius: 9px;
+    padding: 14px;
+    margin-bottom: 18px;
+}
+
+.panel-title {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.panel-title h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #76f0d8;
+}
+
+.small-note {
+    font-size: 12px;
+    color: #b7e6dc;
+}
+
+/* ===== TARJETAS DE RAMOS Y PARALELOS ===== */
+.courses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+}
+
+.course-card {
+    background-color: #1c1c1c;
+    border: 1px solid #2e2e2e;
+    border-left: 5px solid #4caf50;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.course-card.ing { border-left-color: #f1c40f; }
+.course-card.mat { border-left-color: #2196f3; }
+.course-card.fis { border-left-color: #e74c3c; }
+.course-card.qui { border-left-color: #9b59b6; }
+.course-card.eii { border-left-color: #8d6e63; }
+.course-card.der { border-left-color: #9e9e9e; }
+.course-card.fin { border-left-color: #ff9800; }
+.course-card.ier { border-left-color: #ff6fae; }
+.course-card.opt { border-left-color: #1abc9c; }
+
+.course-card.has-selected {
+    background-color: #1c2620;
+    border-color: #2ecc71;
+}
+
+.course-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.course-card-title {
+    font-weight: bold;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.course-card-meta {
+    font-size: 11.5px;
+    color: #aaaaaa;
+    white-space: nowrap;
+}
+
+.options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.option-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    background-color: #141414;
+    border: 1px solid #2a2a2a;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.option-row:hover {
+    background-color: #222222;
+}
+
+.option-row.checked {
+    background-color: #173123;
+    border-color: #2ecc71;
+}
+
+.option-row.clash-warning {
+    border-color: #d0021b;
+}
+
+.option-row input[type="checkbox"] {
+    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    accent-color: #2ecc71;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.option-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.option-code {
+    font-weight: bold;
+    font-size: 13px;
+    color: #ffffff;
+}
+
+.option-slots {
+    font-size: 11.5px;
+    color: #bbbbbb;
+    line-height: 1.3;
+}
+
+.option-prof {
+    font-size: 11px;
+    color: #888888;
+}
+
+.badge-clash {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: bold;
+    background-color: #6b151e;
+    color: #ff9aa5;
+}
+
+/* ===== NO DICTADOS & ESTADO VACÍO ===== */
+.not-offered-box {
+    margin-top: 18px;
+    padding: 12px 14px;
+    background-color: #1a1814;
+    border: 1px solid #3a3322;
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: #cfbe99;
+    line-height: 1.5;
+}
+
+.empty-state {
+    background-color: #161616;
+    border: 1px solid #282828;
+    border-radius: 10px;
+    padding: 36px 20px;
+    text-align: center;
+    color: #bbbbbb;
+    font-size: 15px;
+}
+
+@media (max-width: 650px) {
+    body {
+        padding: 0 10px 40px 10px;
+    }
+
+    .control-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .career-group,
+    .action-group {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .courses-grid {
+        grid-template-columns: 1fr;
+    }
+}
