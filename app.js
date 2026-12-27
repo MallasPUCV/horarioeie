@@ -19,17 +19,18 @@
         "#F4C7C3", "#C9DAF0", "#FBE8A6", "#D9D2E9", "#D9EAD3", "#F9CB9C",
         "#CDE8E5", "#F5D0E3", "#DCE9B8", "#F7DDC4", "#C8D3F0", "#E2E2E2"
     ];
+    const AYUDANTE_COLOR = "#5FB89A";
 
-    // Códigos del Excel que corresponden a otra sigla en las mallas
     const CODE_ALIASES = {
         FIN10011: "FIN100"
     };
 
     // Estado global
-    let excelData = null;       // { byCode: Map, optativos: Array }
+    let excelData = null;
     let currentCareerId = "";
-    let currentProgress = null; // { approvedSet, practicaAprobada, unlockedCourses, hasOptUnlocked }
+    let currentProgress = null;
     let selectedOptionIds = new Map(); // courseCode -> optionId
+    let selectedAyudantiaIds = new Set(); // Set de ayId (permite varios paralelos)
 
     // Referencias DOM
     const careerSelect = document.getElementById("career-select");
@@ -47,6 +48,11 @@
     const optativosPanel = document.getElementById("optativos-panel");
     const optativosHint = document.getElementById("optativos-hint");
     const optativosList = document.getElementById("optativos-list");
+    const toggleAyudantias = document.getElementById("toggle-ayudantias");
+    const toggleAyudantiasLabel = document.getElementById("toggle-ayudantias-label");
+    const ayudantiasPanel = document.getElementById("ayudantias-panel");
+    const ayudantiasSearch = document.getElementById("ayudantias-search");
+    const ayudantiasList = document.getElementById("ayudantias-list");
     const unlockedList = document.getElementById("unlocked-list");
     const notOfferedBox = document.getElementById("not-offered-box");
     const emptyState = document.getElementById("empty-state");
@@ -176,7 +182,6 @@
                 const tipo = normText(getVal(colMap.tipo));
                 const isHidden = Boolean(rowsMeta[r] && rowsMeta[r].hidden);
 
-                // Reglas de la skill: descartar EIE-PS y filas ocultas que no sean PS
                 if (tipo === "EIE-PS") continue;
                 if (isHidden && tipo !== "PS") continue;
 
@@ -221,6 +226,8 @@
 
         const byCode = new Map();
         const optativos = [];
+        const ayudantiaCourses = [];
+        const ayudantiasById = new Map();
 
         for (const [code, data] of rawByCode.entries()) {
             const byPar = new Map();
@@ -237,14 +244,21 @@
             const multiPar = parsSorted.length > 1;
             const fmtCode = formatCode(code);
             const options = [];
+            const ayOptions = [];
 
             for (const par of parsSorted) {
                 const parRows = byPar.get(par);
                 const groupMap = new Map();
                 const sharedRows = [];
+                const ayRows = [];
+                const parProfs = new Set();
 
                 for (const row of parRows) {
                     const compN = normText(row.comp);
+                    const isAy = compN.startsWith("AY");
+                    if (isAy) ayRows.push(row);
+                    if (row.prof && !isAy) parProfs.add(row.prof);
+
                     const gMatch = compN.match(/\b(G[1-9])\b/);
                     if (gMatch) {
                         const gKey = gMatch[1];
@@ -257,6 +271,42 @@
 
                 const baseCodeLabel = multiPar ? `${fmtCode}-${par}` : fmtCode;
 
+                // Construir opción de "Soy ayudante" para este paralelo (solo filas AY, deduplicadas)
+                if (ayRows.length > 0) {
+                    const aySlotMap = new Map();
+                    for (const r of ayRows) {
+                        for (const b of r.blocks) {
+                            const key = `${b.d}-${b.si}`;
+                            if (!aySlotMap.has(key)) {
+                                aySlotMap.set(key, {
+                                    d: b.d,
+                                    si: b.si,
+                                    hard: true,
+                                    isAyDictada: true,
+                                    comp: "Ayudante",
+                                    origComp: r.comp,
+                                    label: `${baseCodeLabel}-A`
+                                });
+                            }
+                        }
+                    }
+                    const ayBlocks = [...aySlotMap.values()].sort((a, b) => a.d - b.d || a.si - b.si);
+                    if (ayBlocks.length > 0) {
+                        const ayObj = {
+                            id: `AY__${code}__P${par}`,
+                            code,
+                            par,
+                            displayCode: `${baseCodeLabel}-A`,
+                            nombre: data.nombre,
+                            profs: [...parProfs],
+                            blocks: ayBlocks,
+                            hardKeys: new Set(ayBlocks.map(b => `${b.d}-${b.si}`))
+                        };
+                        ayOptions.push(ayObj);
+                        ayudantiasById.set(ayObj.id, ayObj);
+                    }
+                }
+
                 const buildOption = (groupKey, rowsToUse) => {
                     const slotMap = new Map();
                     const profs = new Set();
@@ -267,9 +317,7 @@
                         const isLab = compN.includes("LAB") && !isAy;
                         const hard = !isAy;
 
-                        // Si el ramo tiene subgrupos G1..G3, no arrastrar Ay. Laboratorio de otro grupo
                         if (groupKey && isAy && compN.includes("LAB")) continue;
-
                         if (r.prof && !isAy) profs.add(r.prof);
 
                         let cellLabel = baseCodeLabel;
@@ -293,7 +341,6 @@
                                     label: cellLabel
                                 });
                             } else if (hard && !existing.hard) {
-                                // Consolidar Laboratorio + Ay. Laboratorio en el mismo bloque
                                 slotMap.set(key, {
                                     d: b.d,
                                     si: b.si,
@@ -348,10 +395,19 @@
             if (data.categoria === "OPTATIVO") {
                 optativos.push(courseOffer);
             }
+            if (ayOptions.length > 0) {
+                ayudantiaCourses.push({
+                    code,
+                    fmtCode,
+                    nombre: data.nombre,
+                    options: ayOptions
+                });
+            }
         }
 
         optativos.sort((a, b) => a.code.localeCompare(b.code));
-        return { byCode, optativos };
+        ayudantiaCourses.sort((a, b) => a.code.localeCompare(b.code));
+        return { byCode, optativos, ayudantiaCourses, ayudantiasById };
     }
 
     // ===== 2. LEER AVANCE DESDE LOCALSTORAGE =====
@@ -360,7 +416,6 @@
         let approved = [];
         let foundKey = null;
 
-        // Priorizar la primera clave con ramos guardados (y si no, la primera válida vacía)
         for (const k of malla.storageKeys) {
             const raw = localStorage.getItem(k);
             if (raw === null) continue;
@@ -433,7 +488,16 @@
         };
     }
 
-    // ===== 3. OPTIMIZADOR AUTOMÁTICO (SIN CHOQUES OBLIGATORIOS) =====
+    // ===== 3. OPTIMIZADOR AUTOMÁTICO (RESPETA AYUDANTÍAS DICTADAS COMO BLOQUES FIJOS) =====
+    function getSelectedAyudantias() {
+        const list = [];
+        for (const ayId of selectedAyudantiaIds) {
+            const ay = excelData.ayudantiasById.get(ayId);
+            if (ay) list.push(ay);
+        }
+        return list;
+    }
+
     function computeOptimalSchedule() {
         const candidates = currentProgress.unlockedCourses
             .filter(c => !c.code.startsWith("FOFU") && excelData.byCode.has(c.code))
@@ -451,10 +515,16 @@
             return a.offer.options.length - b.offer.options.length;
         });
 
+        // Bloquear desde el inicio los bloques donde el estudiante ES ayudante
+        const initialHard = new Set();
+        for (const ay of getSelectedAyudantias()) {
+            ay.hardKeys.forEach(k => initialHard.add(k));
+        }
+
         const BEAM_WIDTH = 80;
         let beam = [{
             chosen: new Map(),
-            hardOcc: new Set(),
+            hardOcc: initialHard,
             softCounts: new Map(),
             softClashes: 0,
             credits: 0
@@ -531,7 +601,7 @@
         return list;
     }
 
-    function buildGridAndClashes(selectedOpts) {
+    function buildGridAndClashes(selectedOpts, selectedAys) {
         const colorByCode = new Map();
         selectedOpts.forEach((opt, idx) => {
             colorByCode.set(opt.code, PALETTE[idx % PALETTE.length]);
@@ -544,6 +614,7 @@
             sem.forEach(c => mallaNameMap.set(c.code, c.name));
         }
 
+        // Ramos cursados como alumno
         for (const opt of selectedOpts) {
             const niceName = mallaNameMap.get(opt.code) || titleCaseEs(opt.nombre);
             const shortSub = shortenName(niceName);
@@ -559,6 +630,22 @@
                     color,
                     hard: b.hard,
                     comp: b.comp
+                });
+            }
+        }
+
+        // Ayudantías dictadas por el usuario (verde #5FB89A, subtítulo "Ayudante", hard=true)
+        for (const ay of selectedAys) {
+            for (const b of ay.blocks) {
+                const key = `${b.d}-${b.si}`;
+                if (!cell.has(key)) cell.set(key, []);
+                cell.get(key).push({
+                    code: ay.code,
+                    label: b.label,
+                    sub: "Ayudante",
+                    color: AYUDANTE_COLOR,
+                    hard: true,
+                    comp: "Ayudante"
                 });
             }
         }
@@ -588,6 +675,15 @@
                 color: colorByCode.get(opt.code)
             };
         });
+
+        for (const ay of selectedAys) {
+            const niceName = mallaNameMap.get(ay.code) || titleCaseEs(ay.nombre);
+            legend.push({
+                code: ay.displayCode,
+                name: `Ayudante — ${niceName}`,
+                color: AYUDANTE_COLOR
+            });
+        }
 
         return { cell, legend, hardClashes, softClashes };
     }
@@ -658,7 +754,7 @@
 
         ctx.fillStyle = "#555555";
         ctx.font = '10px "DejaVu Sans", Arial, sans-serif';
-        ctx.fillText("-A = Ayudantía o Laboratorio  |  Borde naranjo = cruce con ayudantía  |  Borde rojo = choque obligatorio", W / 2, 32);
+        ctx.fillText("-A = Ayudantía o Lab  |  Verde = Ayudante  |  Naranjo = cruce ayudantía  |  Rojo = choque obligatorio", W / 2, 32);
 
         drawBox(x0, y0, colw0, hdrh, "#F0F3F6", "#3A3A3A", 1.1);
         ctx.textBaseline = "middle";
@@ -765,20 +861,28 @@
     function formatOptionSlots(opt) {
         const grouped = new Map();
         for (const b of opt.blocks) {
-            const tag = b.isAy ? "Ay" : (b.isLab ? "Lab" : "Cát");
+            const tag = b.isAyDictada ? "Ayudante" : (b.isAy ? "Ay" : (b.isLab ? "Lab" : "Cát"));
             const k = `${DAYS_SHORT[b.d]} ${SLOTS[b.si][0]}`;
             grouped.set(k, tag);
         }
         return [...grouped.entries()].map(([k, tag]) => `${k} (${tag})`).join(" · ");
     }
 
-    function wouldHardClash(opt, excludeCode) {
+    function wouldHardClash(hardKeys, excludeCourseCode = null, excludeAyId = null) {
         for (const [code, selId] of selectedOptionIds.entries()) {
-            if (code === excludeCode) continue;
+            if (code === excludeCourseCode) continue;
             const other = excelData.byCode.get(code)?.options.find(o => o.id === selId);
             if (!other) continue;
-            for (const hk of opt.hardKeys) {
+            for (const hk of hardKeys) {
                 if (other.hardKeys.has(hk)) return true;
+            }
+        }
+        for (const ayId of selectedAyudantiaIds) {
+            if (ayId === excludeAyId) continue;
+            const otherAy = excelData.ayudantiasById.get(ayId);
+            if (!otherAy) continue;
+            for (const hk of hardKeys) {
+                if (otherAy.hardKeys.has(hk)) return true;
             }
         }
         return false;
@@ -807,7 +911,7 @@
 
         for (const opt of offer.options) {
             const isChecked = selectedOptionIds.get(offer.code) === opt.id;
-            const clashes = wouldHardClash(opt, offer.code);
+            const clashes = wouldHardClash(opt.hardKeys, offer.code, null);
 
             const row = document.createElement("label");
             row.className = `option-row${isChecked ? " checked" : ""}${clashes ? " clash-warning" : ""}`;
@@ -842,6 +946,103 @@
 
         card.appendChild(list);
         return card;
+    }
+
+    function createAyudantiaCard(courseOffer, isApproved) {
+        const card = document.createElement("div");
+        const hasAnySelected = courseOffer.options.some(o => selectedAyudantiaIds.has(o.id));
+        card.className = `course-card ayudante${hasAnySelected ? " has-selected" : ""}`;
+
+        const malla = MALLAS[currentCareerId];
+        let niceName = titleCaseEs(courseOffer.nombre);
+        for (const sem of Object.values(malla.semesters)) {
+            const found = sem.find(c => c.code === courseOffer.code);
+            if (found) { niceName = found.name; break; }
+        }
+
+        const header = document.createElement("div");
+        header.className = "course-card-header";
+        header.innerHTML = `
+            <div class="course-card-title">${courseOffer.fmtCode} — ${niceName}</div>
+            <div class="course-card-meta">${isApproved ? '<span class="badge-approved">Aprobado</span>' : 'Excel'}</div>
+        `;
+        card.appendChild(header);
+
+        const list = document.createElement("div");
+        list.className = "options-list";
+
+        for (const ay of courseOffer.options) {
+            const isChecked = selectedAyudantiaIds.has(ay.id);
+            const clashes = wouldHardClash(ay.hardKeys, null, ay.id);
+
+            const row = document.createElement("label");
+            row.className = `option-row${isChecked ? " checked-ayudante" : ""}${clashes ? " clash-warning" : ""}`;
+
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = isChecked;
+            cb.addEventListener("change", () => {
+                if (cb.checked) {
+                    selectedAyudantiaIds.add(ay.id);
+                } else {
+                    selectedAyudantiaIds.delete(ay.id);
+                }
+                renderAll();
+            });
+
+            const info = document.createElement("div");
+            info.className = "option-info";
+            const clashBadge = clashes ? `<span class="badge-clash">Choca</span>` : "";
+            const profLine = ay.profs.length ? `<div class="option-prof">Prof: ${titleCaseEs(ay.profs[0])}</div>` : "";
+
+            info.innerHTML = `
+                <div class="option-code">${ay.displayCode}${clashBadge}</div>
+                <div class="option-slots">${formatOptionSlots(ay)}</div>
+                ${profLine}
+            `;
+
+            row.appendChild(cb);
+            row.appendChild(info);
+            list.appendChild(row);
+        }
+
+        card.appendChild(list);
+        return card;
+    }
+
+    function renderAyudantiasList() {
+        if (!excelData || !currentProgress) return;
+        const query = normText(ayudantiasSearch.value);
+        const malla = MALLAS[currentCareerId];
+        const mallaNameMap = new Map();
+        for (const sem of Object.values(malla.semesters)) {
+            sem.forEach(c => mallaNameMap.set(c.code, c.name));
+        }
+
+        const filtered = excelData.ayudantiaCourses.filter(c => {
+            if (!query) return true;
+            const hay = normText(`${c.code} ${c.fmtCode} ${c.nombre} ${mallaNameMap.get(c.code) || ""}`);
+            return hay.includes(query);
+        });
+
+        filtered.sort((a, b) => {
+            const aSel = a.options.some(o => selectedAyudantiaIds.has(o.id)) ? 0 : 1;
+            const bSel = b.options.some(o => selectedAyudantiaIds.has(o.id)) ? 0 : 1;
+            if (aSel !== bSel) return aSel - bSel;
+            const aApp = currentProgress.approvedSet.has(a.code) ? 0 : 1;
+            const bApp = currentProgress.approvedSet.has(b.code) ? 0 : 1;
+            if (aApp !== bApp) return aApp - bApp;
+            return a.code.localeCompare(b.code);
+        });
+
+        ayudantiasList.innerHTML = "";
+        if (filtered.length === 0) {
+            ayudantiasList.innerHTML = `<div class="empty-filter">No se encontraron ayudantías para esa búsqueda.</div>`;
+            return;
+        }
+        for (const c of filtered) {
+            ayudantiasList.appendChild(createAyudantiaCard(c, currentProgress.approvedSet.has(c.code)));
+        }
     }
 
     function createOptativoTriggerCard() {
@@ -889,7 +1090,8 @@
 
         const malla = MALLAS[currentCareerId];
         const selectedOpts = getSelectedOptions();
-        const gridData = buildGridAndClashes(selectedOpts);
+        const selectedAys = getSelectedAyudantias();
+        const gridData = buildGridAndClashes(selectedOpts, selectedAys);
 
         drawScheduleCanvas(gridData);
 
@@ -901,7 +1103,8 @@
         selectedOpts.forEach(o => {
             totalCredits += mallaCourseMap.get(o.code)?.credits || 4;
         });
-        selectionSummary.textContent = `${selectedOpts.length} ramos seleccionados · ${totalCredits} créditos aprox.`;
+        const ayText = selectedAys.length > 0 ? ` · ${selectedAys.length} ayudantía(s)` : "";
+        selectionSummary.textContent = `${selectedOpts.length} ramos · ${totalCredits} créditos aprox.${ayText}`;
 
         alertsContainer.innerHTML = "";
         if (gridData.hardClashes.length > 0 || gridData.softClashes.length > 0) {
@@ -940,7 +1143,6 @@
             unlockedList.appendChild(createCourseCard(c, excelData.byCode.get(c.code), false));
         }
 
-        // Tarjeta de acceso rápido a optativos dentro de la lista desbloqueada
         if (excelData.optativos.length > 0) {
             unlockedList.appendChild(createOptativoTriggerCard());
         }
@@ -953,6 +1155,11 @@
         optativosHint.textContent = currentProgress.hasOptUnlocked
             ? "Tienes optativos desbloqueados en tu malla."
             : "Mostrando todos los optativos ofertados este semestre.";
+
+        toggleAyudantiasLabel.textContent = selectedAys.length > 0
+            ? `Soy ayudante (${selectedAys.length} marcadas)`
+            : "Soy ayudante (bloque verde)";
+        renderAyudantiasList();
 
         if (notOffered.length > 0) {
             notOfferedBox.classList.remove("hidden");
@@ -984,6 +1191,7 @@
         backMallaLink.href = malla.urlMalla;
         backMallaLink.classList.remove("hidden");
 
+        selectedAyudantiaIds.clear();
         currentProgress = readLocalProgress(careerId);
         selectedOptionIds = computeOptimalSchedule();
 
@@ -1027,12 +1235,24 @@
 
     btnClear.addEventListener("click", () => {
         selectedOptionIds.clear();
+        selectedAyudantiaIds.clear();
         renderAll();
     });
 
     toggleOptativos.addEventListener("change", () => {
         optativosPanel.classList.toggle("hidden", !toggleOptativos.checked);
         renderAll();
+    });
+
+    toggleAyudantias.addEventListener("change", () => {
+        ayudantiasPanel.classList.toggle("hidden", !toggleAyudantias.checked);
+        if (toggleAyudantias.checked) {
+            renderAyudantiasList();
+        }
+    });
+
+    ayudantiasSearch.addEventListener("input", () => {
+        renderAyudantiasList();
     });
 
     btnDownloadPng.addEventListener("click", () => {
