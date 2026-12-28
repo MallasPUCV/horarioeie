@@ -313,10 +313,11 @@
 
                     for (const r of rowsToUse) {
                         const compN = normText(r.comp);
-                        const isAy = compN.startsWith("AY");
+                        const isIngTaller = code.startsWith("ING") && compN.includes("TALLER");
+                        const isAy = compN.startsWith("AY") || isIngTaller;
                         const isOptLabAsCatedra = data.categoria === "OPTATIVO" && compN.includes("LAB") && !isAy;
                         const isLab = compN.includes("LAB") && !isAy && !isOptLabAsCatedra;
-                        const displayComp = isOptLabAsCatedra ? "Cátedra" : r.comp;
+                        const displayComp = isOptLabAsCatedra ? "Cátedra" : (isIngTaller ? "Ay. Taller" : r.comp);
                         const hard = !isAy;
 
                         if (groupKey && isAy && compN.includes("LAB")) continue;
