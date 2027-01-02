@@ -183,7 +183,7 @@ const MALLAS = {
         practicaCourse: "EIE620",
         semesters: {
             1: [
-                { code: "EIE142", name: "Introducción a la Ingeniería en Telecomunicaciones", prereq: [], credits: 3 },
+                { code: "EIE145", name: "Introducción a la Ingeniería en Telecomunicaciones", prereq: [], credits: 3 },
                 { code: "FIN100", name: "Desarrollo Integral y Comunicación Para Ingeniería", prereq: [], credits: 3 },
                 { code: "FIS1121", name: "Introducción a la Física", prereq: [], credits: 5 },
                 { code: "MAT1001", name: "Fundamentos de Matemáticas para Ingeniería", prereq: [], credits: 6 },
