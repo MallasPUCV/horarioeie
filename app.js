@@ -1,7 +1,7 @@
 (() => {
     const EXCEL_PATH = "./planificacion.xlsx";
     const PERIODO_LABEL = "1S2027";
-    const MAX_AUTO_CREDITS = 24;
+    const MAX_AUTO_CREDITS = 30;
 
     const DAYS = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES"];
     const DAYS_SHORT = ["LU", "MA", "MI", "JU", "VI"];
