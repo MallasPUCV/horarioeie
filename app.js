@@ -1,7 +1,8 @@
 (() => {
     const EXCEL_PATH = "./planificacion.xlsx";
     const PERIODO_LABEL = "1S2027";
-    const MAX_AUTO_CREDITS = 30;
+    const MAX_AUTO_CREDITS = 24;
+    const SCHEDULE_MEMORY_PREFIX = "horarioEIE_memory_";
 
     const DAYS = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES"];
     const DAYS_SHORT = ["LU", "MA", "MI", "JU", "VI"];
@@ -43,6 +44,7 @@
     const previewSection = document.getElementById("preview-section");
     const selectionSummary = document.getElementById("selection-summary");
     const coursesSection = document.getElementById("courses-section");
+    const quickToggles = document.querySelector(".quick-toggles");
     const toggleOptativos = document.getElementById("toggle-optativos");
     const toggleOptativosLabel = document.getElementById("toggle-optativos-label");
     const optativosPanel = document.getElementById("optativos-panel");
@@ -104,6 +106,75 @@
         if (code.startsWith("FIN")) return "fin";
         if (code.startsWith("IER")) return "ier";
         return "eie";
+    }
+
+    // ===== MEMORIA DEL HORARIO EN LOCALSTORAGE =====
+    function getMallaFingerprint(progress) {
+        const sortedApproved = [...progress.approvedSet].sort().join(",");
+        return `${PERIODO_LABEL}|S1:${progress.isFirstSemesterOnly ? 1 : 0}|P:${progress.practicaAprobada ? 1 : 0}|A:${sortedApproved}`;
+    }
+
+    function saveScheduleMemory() {
+        if (!currentCareerId || !currentProgress) return;
+        try {
+            const payload = {
+                fingerprint: getMallaFingerprint(currentProgress),
+                selectedOptions: [...selectedOptionIds.entries()],
+                selectedAyudantias: [...selectedAyudantiaIds]
+            };
+            localStorage.setItem(SCHEDULE_MEMORY_PREFIX + currentCareerId, JSON.stringify(payload));
+        } catch (_) {
+            // Ignorar si localStorage no está disponible
+        }
+    }
+
+    function loadScheduleMemory(careerId, expectedFingerprint, progress) {
+        try {
+            const raw = localStorage.getItem(SCHEDULE_MEMORY_PREFIX + careerId);
+            if (!raw) return { status: "none" };
+
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") return { status: "none" };
+
+            // Si cambió cualquier ramo aprobado o la práctica en la malla, resetear al horario óptimo
+            if (parsed.fingerprint !== expectedFingerprint) {
+                return { status: "reset" };
+            }
+
+            const allowedS1Codes = progress.isFirstSemesterOnly
+                ? new Set(progress.unlockedCourses.map(c => c.code))
+                : null;
+
+            const restoredOpts = new Map();
+            if (Array.isArray(parsed.selectedOptions)) {
+                for (const entry of parsed.selectedOptions) {
+                    if (!Array.isArray(entry) || entry.length !== 2) continue;
+                    const [code, optId] = entry;
+                    if (allowedS1Codes && !allowedS1Codes.has(code)) continue;
+                    const offer = excelData.byCode.get(code);
+                    if (offer && offer.options.some(o => o.id === optId)) {
+                        restoredOpts.set(code, optId);
+                    }
+                }
+            }
+
+            const restoredAys = new Set();
+            if (!progress.isFirstSemesterOnly && Array.isArray(parsed.selectedAyudantias)) {
+                for (const ayId of parsed.selectedAyudantias) {
+                    if (excelData.ayudantiasById.has(ayId)) {
+                        restoredAys.add(ayId);
+                    }
+                }
+            }
+
+            return {
+                status: "restored",
+                selectedOptions: restoredOpts,
+                selectedAyudantias: restoredAys
+            };
+        } catch (_) {
+            return { status: "none" };
+        }
     }
 
     // ===== 1. LEER Y PARSEAR EL EXCEL =====
@@ -255,7 +326,8 @@
 
                 for (const row of parRows) {
                     const compN = normText(row.comp);
-                    const isAy = compN.startsWith("AY");
+                    const isIngAyRow = code.startsWith("ING") && (compN.includes("TALLER") || compN.startsWith("AY"));
+                    const isAy = compN.startsWith("AY") || isIngAyRow;
                     if (isAy) ayRows.push(row);
                     if (row.prof && !isAy) parProfs.add(row.prof);
 
@@ -271,7 +343,7 @@
 
                 const baseCodeLabel = multiPar ? `${fmtCode}-${par}` : fmtCode;
 
-                // Construir opción de "Soy ayudante" para este paralelo (solo filas AY, deduplicadas)
+                // Construir opción de "Soy ayudante" para este paralelo (filas AY y Taller de Inglés)
                 if (ayRows.length > 0) {
                     const aySlotMap = new Map();
                     for (const r of ayRows) {
@@ -313,12 +385,13 @@
 
                     for (const r of rowsToUse) {
                         const compN = normText(r.comp);
-                        const isIngTaller = code.startsWith("ING") && compN.includes("TALLER");
-                        const isAy = compN.startsWith("AY") || isIngTaller;
+                        const isIngAy = code.startsWith("ING") && (compN.includes("TALLER") || compN.startsWith("AY"));
+                        const isAy = compN.startsWith("AY") || isIngAy;
                         const isOptLabAsCatedra = data.categoria === "OPTATIVO" && compN.includes("LAB") && !isAy;
                         const isLab = compN.includes("LAB") && !isAy && !isOptLabAsCatedra;
-                        const displayComp = isOptLabAsCatedra ? "Cátedra" : (isIngTaller ? "Ay. Taller" : r.comp);
-                        const hard = !isAy;
+                        const displayComp = isOptLabAsCatedra ? "Cátedra" : (isIngAy ? "Ay. Inglés" : r.comp);
+                        // Ayudantía de inglés es obligatoria (igual que cátedra); las de otros ramos no
+                        const hard = !isAy || isIngAy;
 
                         if (groupKey && isAy && compN.includes("LAB")) continue;
                         if (r.prof && !isAy) profs.add(r.prof);
@@ -340,6 +413,7 @@
                                     hard,
                                     isLab,
                                     isAy,
+                                    isIngAy,
                                     comp: displayComp,
                                     label: cellLabel
                                 });
@@ -349,7 +423,8 @@
                                     si: b.si,
                                     hard: true,
                                     isLab: isLab || existing.isLab,
-                                    isAy: false,
+                                    isAy: isIngAy,
+                                    isIngAy,
                                     comp: displayComp,
                                     label: cellLabel
                                 });
@@ -447,6 +522,7 @@
         }
 
         const approvedSet = new Set(approved);
+        const isFirstSemesterOnly = approvedSet.size === 0;
         const allCourses = [];
         const dependentsCount = new Map();
 
@@ -465,18 +541,30 @@
         const unlockedCourses = [];
         let hasOptUnlocked = false;
 
-        for (const c of allCourses) {
-            if (approvedSet.has(c.code)) continue;
-            const reqsOk = (c.prereq || []).every(req => approvedSet.has(req));
-            const practOk = c.code !== malla.practicaCourse || practicaAprobada;
-            if (reqsOk && practOk) {
-                if (c.code.startsWith("OPT")) {
-                    hasOptUnlocked = true;
-                } else {
+        if (isFirstSemesterOnly) {
+            // Sin ramos aprobados en la malla: solo los 5 ramos de 1° semestre
+            for (const c of allCourses) {
+                if (c.sem === 1) {
                     unlockedCourses.push({
                         ...c,
                         bottleneck: dependentsCount.get(c.code) || 0
                     });
+                }
+            }
+        } else {
+            for (const c of allCourses) {
+                if (approvedSet.has(c.code)) continue;
+                const reqsOk = (c.prereq || []).every(req => approvedSet.has(req));
+                const practOk = c.code !== malla.practicaCourse || practicaAprobada;
+                if (reqsOk && practOk) {
+                    if (c.code.startsWith("OPT")) {
+                        hasOptUnlocked = true;
+                    } else {
+                        unlockedCourses.push({
+                            ...c,
+                            bottleneck: dependentsCount.get(c.code) || 0
+                        });
+                    }
                 }
             }
         }
@@ -484,6 +572,7 @@
         return {
             foundKey,
             approvedSet,
+            isFirstSemesterOnly,
             practicaAprobada,
             allCoursesCount: allCourses.length,
             unlockedCourses,
@@ -491,7 +580,7 @@
         };
     }
 
-    // ===== 3. OPTIMIZADOR AUTOMÁTICO (RESPETA AYUDANTÍAS DICTADAS COMO BLOQUES FIJOS) =====
+    // ===== 3. OPTIMIZADOR AUTOMÁTICO (RESPETA AYUDANTÍAS DICTADAS Y DE INGLÉS COMO BLOQUES FIJOS) =====
     function getSelectedAyudantias() {
         const list = [];
         for (const ayId of selectedAyudantiaIds) {
@@ -749,36 +838,36 @@
             }
         };
 
-       const selectedOpts = getSelectedOptions();
-     const selectedAys = typeof getSelectedAyudantias === "function" ? getSelectedAyudantias() : [];
+        const selectedOpts = getSelectedOptions();
+        const selectedAys = typeof getSelectedAyudantias === "function" ? getSelectedAyudantias() : [];
 
-     const creditsMap = new Map();
-     for (const sem of Object.values(malla.semesters)) {
-         sem.forEach(c => creditsMap.set(c.code, Number(c.credits) || 4));
-     }
-     let totalCredits = 0;
-     selectedOpts.forEach(o => {
-         totalCredits += creditsMap.get(o.code) ?? 4;
-     });
+        const creditsMap = new Map();
+        for (const sem of Object.values(malla.semesters)) {
+            sem.forEach(c => creditsMap.set(c.code, Number(c.credits) || 4));
+        }
+        let totalCredits = 0;
+        selectedOpts.forEach(o => {
+            totalCredits += creditsMap.get(o.code) ?? 4;
+        });
 
-     const nRamos = selectedOpts.length;
-     const ramosTxt = `${nRamos} ${nRamos === 1 ? "ramo" : "ramos"} (${totalCredits} ${totalCredits === 1 ? "crédito" : "créditos"})`;
+        const nRamos = selectedOpts.length;
+        const ramosTxt = `${nRamos} ${nRamos === 1 ? "ramo" : "ramos"} (${totalCredits} ${totalCredits === 1 ? "crédito" : "créditos"})`;
 
-     let ayTxt = "";
-     if (selectedAys.length > 0) {
-         const ayCodes = [...new Set(selectedAys.map(a => formatCode(a.code)))].join(", ");
-         ayTxt = ` + ${selectedAys.length} ${selectedAys.length === 1 ? "ayudantía" : "ayudantías"} (${ayCodes})`;
-     }
+        let ayTxt = "";
+        if (selectedAys.length > 0) {
+            const ayCodes = [...new Set(selectedAys.map(a => formatCode(a.code)))].join(", ");
+            ayTxt = ` + ${selectedAys.length} ${selectedAys.length === 1 ? "ayudantía" : "ayudantías"} (${ayCodes})`;
+        }
 
-     ctx.textAlign = "center";
-     ctx.textBaseline = "top";
-     ctx.fillStyle = "#1A1A1A";
-     ctx.font = 'bold 16px "DejaVu Sans", Arial, sans-serif';
-     ctx.fillText(`Horario ${PERIODO_LABEL} — ${malla.nombre} (PUCV)`, W / 2, 11);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "#1A1A1A";
+        ctx.font = 'bold 16px "DejaVu Sans", Arial, sans-serif';
+        ctx.fillText(`Horario ${PERIODO_LABEL} — ${malla.nombre} (PUCV)`, W / 2, 11);
 
-     ctx.fillStyle = "#555555";
-     ctx.font = '10px "DejaVu Sans", Arial, sans-serif';
-     ctx.fillText(`${ramosTxt}${ayTxt}  ·  Borde rojo = choque ALTO  ·  Borde naranjo = choque con ayudantía`, W / 2, 32);
+        ctx.fillStyle = "#555555";
+        ctx.font = '10px "DejaVu Sans", Arial, sans-serif';
+        ctx.fillText(`${ramosTxt}${ayTxt}  ·  Borde rojo = choque ALTO  ·  Borde naranjo = choque con ayudantía`, W / 2, 32);
 
         drawBox(x0, y0, colw0, hdrh, "#F0F3F6", "#3A3A3A", 1.1);
         ctx.textBaseline = "middle";
@@ -885,7 +974,7 @@
     function formatOptionSlots(opt) {
         const grouped = new Map();
         for (const b of opt.blocks) {
-            const tag = b.isAyDictada ? "Ayudante" : (b.isAy ? "Ay" : (b.isLab ? "Lab" : "Cát"));
+            const tag = b.isAyDictada ? "Ayudante" : (b.isIngAy ? "Ay. oblig." : (b.isAy ? "Ay" : (b.isLab ? "Lab" : "Cát")));
             const k = `${DAYS_SHORT[b.d]} ${SLOTS[b.si][0]}`;
             grouped.set(k, tag);
         }
@@ -949,6 +1038,7 @@
                 } else {
                     selectedOptionIds.delete(offer.code);
                 }
+                saveScheduleMemory();
                 renderAll();
             });
 
@@ -1011,6 +1101,7 @@
                 } else {
                     selectedAyudantiaIds.delete(ay.id);
                 }
+                saveScheduleMemory();
                 renderAll();
             });
 
@@ -1167,23 +1258,34 @@
             unlockedList.appendChild(createCourseCard(c, excelData.byCode.get(c.code), false));
         }
 
-        if (excelData.optativos.length > 0) {
+        if (!currentProgress.isFirstSemesterOnly && excelData.optativos.length > 0) {
             unlockedList.appendChild(createOptativoTriggerCard());
         }
 
-        optativosList.innerHTML = "";
-        for (const optOffer of excelData.optativos) {
-            optativosList.appendChild(createCourseCard(null, optOffer, true));
+        if (quickToggles) {
+            quickToggles.classList.toggle("hidden", currentProgress.isFirstSemesterOnly);
         }
-        toggleOptativosLabel.textContent = `Optativos del Excel (${excelData.optativos.length})`;
-        optativosHint.textContent = currentProgress.hasOptUnlocked
-            ? "Tienes optativos desbloqueados en tu malla."
-            : "Mostrando todos los optativos ofertados este semestre.";
 
-        toggleAyudantiasLabel.textContent = selectedAys.length > 0
-            ? `Soy ayudante (${selectedAys.length} marcadas)`
-            : "Soy ayudante (bloque verde)";
-        renderAyudantiasList();
+        if (currentProgress.isFirstSemesterOnly) {
+            toggleOptativos.checked = false;
+            toggleAyudantias.checked = false;
+            optativosPanel.classList.add("hidden");
+            ayudantiasPanel.classList.add("hidden");
+        } else {
+            optativosList.innerHTML = "";
+            for (const optOffer of excelData.optativos) {
+                optativosList.appendChild(createCourseCard(null, optOffer, true));
+            }
+            toggleOptativosLabel.textContent = `Optativos del Excel (${excelData.optativos.length})`;
+            optativosHint.textContent = currentProgress.hasOptUnlocked
+                ? "Tienes optativos desbloqueados en tu malla."
+                : "Mostrando todos los optativos ofertados este semestre.";
+
+            toggleAyudantiasLabel.textContent = selectedAys.length > 0
+                ? `Soy ayudante (${selectedAys.length} marcadas)`
+                : "Soy ayudante (bloque verde)";
+            renderAyudantiasList();
+        }
 
         if (notOffered.length > 0) {
             notOfferedBox.classList.remove("hidden");
@@ -1215,24 +1317,38 @@
         backMallaLink.href = malla.urlMalla;
         backMallaLink.classList.remove("hidden");
 
-        selectedAyudantiaIds.clear();
         currentProgress = readLocalProgress(careerId);
-        selectedOptionIds = computeOptimalSchedule();
+        const fingerprint = getMallaFingerprint(currentProgress);
+        const memory = loadScheduleMemory(careerId, fingerprint, currentProgress);
+
+        let memoryNote = "";
+        if (memory.status === "restored") {
+            selectedOptionIds = memory.selectedOptions;
+            selectedAyudantiaIds = memory.selectedAyudantias;
+            memoryNote = " · Horario guardado restaurado";
+        } else {
+            selectedAyudantiaIds.clear();
+            selectedOptionIds = computeOptimalSchedule();
+            saveScheduleMemory();
+            if (memory.status === "reset") {
+                memoryNote = " · Cambios detectados en tu malla: horario recalculado automáticamente";
+            }
+        }
 
         const newUrl = new URL(window.location.href);
         newUrl.searchParams.set("carrera", careerId);
         window.history.replaceState({}, "", newUrl);
 
         statusBar.classList.remove("hidden");
-        const avisoSinAvance = currentProgress.approvedSet.size === 0
-            ? " (No se detectaron ramos aprobados guardados en este navegador; mostrando ramos de 1° semestre)."
+        const avisoSinAvance = currentProgress.isFirstSemesterOnly
+            ? " · Sin ramos marcados en tu malla: mostrando solo los 5 ramos de 1° semestre."
             : "";
         statusBar.innerHTML = `
             <div>
                 <strong>${malla.nombre}:</strong>
                 ${currentProgress.approvedSet.size} / ${currentProgress.allCoursesCount} ramos aprobados ·
                 ${currentProgress.unlockedCourses.length} desbloqueados ·
-                Práctica: ${currentProgress.practicaAprobada ? "Sí" : "No"}${avisoSinAvance}
+                Práctica: ${currentProgress.practicaAprobada ? "Sí" : "No"}${memoryNote}${avisoSinAvance}
             </div>
         `;
 
@@ -1254,12 +1370,14 @@
     btnAuto.addEventListener("click", () => {
         if (!currentCareerId) return;
         selectedOptionIds = computeOptimalSchedule();
+        saveScheduleMemory();
         renderAll();
     });
 
     btnClear.addEventListener("click", () => {
         selectedOptionIds.clear();
         selectedAyudantiaIds.clear();
+        saveScheduleMemory();
         renderAll();
     });
 
@@ -1287,6 +1405,15 @@
         document.body.appendChild(link);
         link.click();
         link.remove();
+    });
+
+    // Si el usuario modifica la malla en otra pestaña, detectar el cambio al instante
+    window.addEventListener("storage", (e) => {
+        if (!currentCareerId || !e.key) return;
+        const malla = MALLAS[currentCareerId];
+        if (malla.storageKeys.includes(e.key) || malla.practicaKeys.includes(e.key)) {
+            selectCareer(currentCareerId);
+        }
     });
 
     // ===== INICIO =====
